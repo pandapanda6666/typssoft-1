@@ -1,0 +1,1616 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智慧財產編號填寫系統</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 SheetJS (XLSX 匯出) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700&family=Rajdhani:wght@400;600;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+    <!-- 定義 Google API 回呼函式 -->
+    <script>
+        var gapiScriptLoaded = false;
+        var gisScriptLoaded = false;
+        
+        function gapiLoaded() {
+            console.log('GAPI script has loaded.');
+            gapiScriptLoaded = true;
+        }
+        
+        function gisLoaded() {
+            console.log('GIS script has loaded.');
+            gisScriptLoaded = true;
+        }
+    </script>
+    
+    <!-- 載入 Google API Client 和 Google Identity Services -->
+    <script async defer src="https://apis.google.com/js/api.js" onload="gapiLoaded()"></script>
+    <script async defer src="https://accounts.google.com/gsi/client" onload="gisLoaded()"></script>
+
+    <style>
+        /* === CSS 變數定義 (主題核心) === */
+        :root {
+            /* 預設: Cyberpunk */
+            --bg-body: #0f172a;
+            --bg-grad-1: hsla(253,16%,7%,1);
+            --bg-grad-2: hsla(225,39%,30%,1);
+            --bg-grad-3: hsla(339,49%,30%,1);
+            
+            --glass-bg: rgba(15, 23, 42, 0.6);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+            
+            --accent-primary: #facc15; /* 黃色 */
+            --accent-secondary: #22d3ee; /* 青色 */
+            --accent-danger: #ef4444;
+            --accent-success: #22c55e;
+            
+            --input-bg: rgba(30, 41, 59, 0.5);
+            --input-text: #facc15;
+            --input-border: #475569;
+            
+            --btn-primary-bg: #eab308;
+            --btn-primary-text: #0f172a;
+            
+            --table-header-bg: rgba(30, 41, 59, 0.9);
+            --table-row-hover: rgba(250, 204, 21, 0.05);
+            --table-row-selected: rgba(250, 204, 21, 0.15);
+        }
+
+        /* 主題：Modern Light (簡約白) */
+        [data-theme="light"] {
+            --bg-body: #f8fafc;
+            --bg-grad-1: #e0f2fe;
+            --bg-grad-2: #f0f9ff;
+            --bg-grad-3: #e0e7ff;
+            
+            --glass-bg: rgba(255, 255, 255, 0.85);
+            --glass-border: rgba(0, 0, 0, 0.05);
+            
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            
+            --accent-primary: #3b82f6; /* 藍色 */
+            --accent-secondary: #6366f1; /* 靛藍 */
+            
+            --input-bg: rgba(241, 245, 249, 0.8);
+            --input-text: #0f172a;
+            --input-border: #cbd5e1;
+            
+            --btn-primary-bg: #3b82f6;
+            --btn-primary-text: #ffffff;
+            
+            --table-header-bg: rgba(241, 245, 249, 0.95);
+            --table-row-hover: rgba(59, 130, 246, 0.05);
+            --table-row-selected: rgba(59, 130, 246, 0.1);
+        }
+
+        /* 主題：Matrix (駭客綠) */
+        [data-theme="matrix"] {
+            --bg-body: #020617;
+            --bg-grad-1: #000000;
+            --bg-grad-2: #052e16;
+            --bg-grad-3: #000000;
+            
+            --glass-bg: rgba(0, 20, 0, 0.8);
+            --glass-border: rgba(34, 197, 94, 0.3);
+            
+            --text-main: #4ade80;
+            --text-muted: #166534;
+            
+            --accent-primary: #22c55e; /* 綠色 */
+            --accent-secondary: #86efac;
+            
+            --input-bg: rgba(0, 0, 0, 0.6);
+            --input-text: #22c55e;
+            --input-border: #15803d;
+            
+            --btn-primary-bg: #15803d;
+            --btn-primary-text: #ffffff;
+            
+            --table-header-bg: rgba(0, 30, 0, 0.9);
+            --table-row-hover: rgba(34, 197, 94, 0.1);
+            --table-row-selected: rgba(34, 197, 94, 0.2);
+        }
+
+        /* === 通用樣式 === */
+        body {
+            font-family: 'Rajdhani', 'Noto Sans TC', sans-serif;
+            background-color: var(--bg-body);
+            background-image: 
+                radial-gradient(at 0% 0%, var(--bg-grad-1) 0, transparent 50%), 
+                radial-gradient(at 50% 0%, var(--bg-grad-2) 0, transparent 50%), 
+                radial-gradient(at 100% 0%, var(--bg-grad-3) 0, transparent 50%);
+            background-attachment: fixed;
+            color: var(--text-main);
+            transition: all 0.5s ease;
+        }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
+            transition: all 0.5s ease;
+        }
+
+        .tech-font {
+            font-family: 'Orbitron', 'Noto Sans TC', sans-serif;
+            letter-spacing: 1px;
+        }
+
+        /* 輸入框 */
+        .tech-input {
+            width: 100%;
+            background: var(--input-bg);
+            border: none;
+            border-bottom: 2px solid var(--input-border);
+            color: var(--input-text);
+            padding: 10px 12px;
+            transition: all 0.3s ease;
+            border-radius: 4px 4px 0 0;
+        }
+        .tech-input::placeholder {
+            color: var(--text-muted);
+            opacity: 0.7;
+        }
+        .tech-input:focus {
+            outline: none;
+            background: rgba(0, 0, 0, 0.1); /* slight darken */
+            border-bottom-color: var(--accent-primary);
+            box-shadow: 0 10px 20px -10px var(--accent-primary);
+        }
+        .input-highlight {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 2px;
+            width: 0;
+            background: var(--accent-primary);
+            transition: width 0.4s ease;
+            box-shadow: 0 0 8px var(--accent-primary);
+        }
+        .tech-input:focus ~ .input-highlight {
+            width: 100%;
+        }
+
+        /* 表格 */
+        .tech-table thead th {
+            background: var(--table-header-bg);
+            color: var(--accent-primary);
+            font-family: 'Noto Sans TC', sans-serif;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            border-bottom: 1px solid var(--accent-primary);
+            transition: all 0.3s ease;
+        }
+        .tech-table tbody tr {
+            transition: background-color 0.2s;
+            border-bottom: 1px solid var(--glass-border);
+        }
+        .tech-table tbody tr:hover {
+            background-color: var(--table-row-hover);
+        }
+        
+        /* 編輯框 (Textarea) */
+        textarea.editable-cell {
+            background: transparent;
+            color: var(--input-text);
+            border: 1px solid transparent;
+            border-radius: 4px;
+            transition: all 0.2s;
+            font-family: 'Noto Sans TC', sans-serif;
+        }
+        textarea.editable-cell:focus {
+            background: var(--bg-body);
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 8px var(--accent-primary);
+            color: var(--text-main);
+            outline: none;
+        }
+
+        .selected-row {
+            background: var(--table-row-selected) !important;
+            border-left: 4px solid var(--accent-primary) !important;
+        }
+
+        /* 按鈕 */
+        .btn-tech {
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            font-family: 'Orbitron', 'Noto Sans TC', sans-serif;
+            letter-spacing: 1px;
+            border-radius: 0.75rem; /* rounded-xl */
+        }
+        .btn-tech:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 0 15px var(--accent-primary);
+        }
+        .btn-tech:active:not(:disabled) {
+            transform: translateY(0);
+        }
+        
+        /* 主按鈕 (辨識) */
+        .btn-primary-theme {
+            background: var(--btn-primary-bg);
+            color: var(--btn-primary-text);
+            border: none;
+            box-shadow: 0 0 10px var(--glass-border);
+        }
+        .btn-primary-theme:hover {
+            filter: brightness(1.1);
+        }
+        
+        /* 次要按鈕 (複製、匯出) */
+        .btn-secondary-theme {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            color: var(--accent-secondary);
+        }
+        .btn-secondary-theme:hover {
+            border-color: var(--accent-secondary);
+            color: var(--text-main);
+            background: var(--glass-border);
+        }
+
+        /* 文字顏色工具類 (用於 HTML 中無法直接用 CSS 變數的地方) */
+        .text-main { color: var(--text-main); }
+        .text-muted { color: var(--text-muted); }
+        .text-accent { color: var(--accent-primary); }
+        .text-accent-sec { color: var(--accent-secondary); }
+        .border-glass { border-color: var(--glass-border); }
+        
+        /* 隱藏元素 */
+        #video-feed { display: none; position: absolute; }
+
+        /* 捲軸 */
+        @media (min-width: 1024px) {
+            ::-webkit-scrollbar { width: 8px; height: 8px; }
+            ::-webkit-scrollbar-track { background: var(--bg-body); }
+            ::-webkit-scrollbar-thumb { background: var(--input-border); border-radius: 4px; }
+            ::-webkit-scrollbar-thumb:hover { background: var(--accent-primary); }
+        }
+
+        /* 掃描線動畫 */
+        @keyframes scan {
+            0% { top: 0%; opacity: 0; }
+            50% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+        .scanner-line {
+            position: absolute; width: 100%; height: 2px;
+            background: var(--accent-primary);
+            box-shadow: 0 0 10px var(--accent-primary);
+            animation: scan 2s linear infinite;
+            z-index: 10;
+        }
+
+        /* 頂部控制列 (語言+主題) */
+        .top-controls {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            z-index: 50;
+            display: flex;
+            gap: 0.5rem;
+        }
+        .control-group {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 0.5rem;
+            padding: 2px;
+            display: flex;
+        }
+        .control-btn {
+            padding: 4px 8px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            border-radius: 0.3rem;
+            transition: all 0.2s;
+        }
+        .control-btn.active {
+            background: var(--accent-primary);
+            color: var(--btn-primary-text);
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-6 overflow-x-hidden">
+    <!-- 背景裝飾網格 -->
+    <div class="fixed inset-0 z-[-1]" style="background-image: linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px); background-size: 40px 40px;"></div>
+
+    <div class="container mx-auto max-w-7xl w-full glass-panel rounded-2xl flex flex-col lg:flex-row shadow-2xl border-t border-white/10 relative h-auto lg:h-[85vh] lg:overflow-hidden">
+
+        <!-- 頂部控制列 -->
+        <div class="top-controls">
+            <!-- 主題切換 -->
+            <div class="control-group">
+                <button class="control-btn theme-btn active" data-theme="default" title="Cyberpunk">🟡</button>
+                <button class="control-btn theme-btn" data-theme="light" title="Light">⚪</button>
+                <button class="control-btn theme-btn" data-theme="matrix" title="Matrix">🟢</button>
+            </div>
+            <!-- 語言切換 -->
+            <div class="control-group">
+                <button class="control-btn lang-btn active" data-lang="zh">中</button>
+                <button class="control-btn lang-btn" data-lang="en">EN</button>
+            </div>
+        </div>
+
+        <!-- 左側：控制台 -->
+        <div class="w-full lg:w-1/3 p-6 border-b lg:border-b-0 lg:border-r border-glass flex flex-col relative lg:overflow-y-auto">
+            <!-- 裝飾光暈 -->
+            <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[var(--accent-primary)] to-transparent opacity-50"></div>
+
+            <div class="mb-8 mt-4 lg:mt-0">
+                <h1 class="text-2xl md:text-3xl font-bold text-main tech-font flex items-center">
+                    <span class="text-accent mr-2">AI</span> <span data-i18n="appTitle">智慧辨識系統</span>
+                </h1>
+                <p class="text-muted text-sm mt-1" data-i18n="appSubtitle">智慧財產編號辨識終端 V2.0</p>
+            </div>
+
+            <!-- API 金鑰設定 -->
+            <div class="mb-6 p-4 rounded-xl border border-glass" style="background: var(--input-bg)">
+                <div class="flex justify-between items-center mb-2">
+                    <label for="api-key-input" class="text-xs font-semibold text-accent uppercase tracking-wider" data-i18n="geminiKeyLabel">GEMINI API 金鑰</label>
+                    <button id="open-gemini-guide-btn" class="text-xs text-accent-sec hover:underline transition" data-i18n="howToGet">如何取得?</button>
+                </div>
+                <div class="input-group flex gap-2">
+                    <div class="relative flex-1">
+                        <input type="password" id="api-key-input" class="tech-input rounded-none" placeholder="輸入金鑰...">
+                        <div class="input-highlight"></div>
+                    </div>
+                    <button id="save-api-key-btn" class="px-4 py-2 border border-glass rounded-tr-md rounded-br-md transition text-sm font-medium text-main hover:bg-white/10" data-i18n="save">
+                        儲存
+                    </button>
+                </div>
+                <div class="flex justify-between items-center mt-2">
+                    <p id="api-key-status" class="text-xs h-4"></p>
+                    <p class="text-xs text-muted"><span data-i18n="statusLabel">狀態</span>: <span id="current-api-key-display" class="font-mono text-main" data-i18n="defaultKey">預設金鑰</span></p>
+                </div>
+            </div>
+
+            <!-- 輸入按鈕區 -->
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <label for="image-upload" class="btn-tech group relative flex flex-col justify-center items-center px-4 py-6 border border-glass rounded-xl cursor-pointer hover:bg-white/5 transition-colors">
+                    <svg class="w-8 h-8 mb-2 text-accent-sec group-hover:text-accent transition-colors" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+                    </svg>
+                    <span class="text-sm text-muted group-hover:text-main font-medium" data-i18n="uploadBtn">上傳圖片</span>
+                    <input id="image-upload" type="file" accept="image/*" class="sr-only">
+                </label>
+                
+                <button id="start-camera-btn" class="btn-tech group relative flex flex-col justify-center items-center px-4 py-6 border border-glass rounded-xl hover:bg-white/5 transition-colors">
+                    <svg class="w-8 h-8 mb-2 text-accent-sec group-hover:text-accent transition-colors" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.04l-.821 1.316Z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z" />
+                    </svg>
+                    <span class="text-sm text-muted group-hover:text-main font-medium" data-i18n="cameraBtn">開啟相機</span>
+                </button>
+            </div>
+            
+            <!-- 預覽區域 -->
+            <div class="flex-1 bg-[rgba(0,0,0,0.2)] rounded-xl border border-glass relative overflow-hidden group mb-6 min-h-[240px] flex items-center justify-center">
+                <div class="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10"></div>
+                
+                <img id="image-preview" src="https://placehold.co/600x400/1e293b/475569?text=NO+SIGNAL" alt="圖片預覽" class="max-w-full max-h-full object-contain relative z-10 opacity-80">
+                <video id="video-feed" autoplay playsinline class="w-full h-full object-cover rounded-lg relative z-10"></video>
+                
+                <!-- 掃描線動畫 -->
+                <div id="scanner-line" class="scanner-line hidden"></div>
+
+                <button id="capture-btn" class="hidden absolute bottom-6 z-20 px-8 py-2 bg-red-600 hover:bg-red-500 text-white font-bold rounded-full border border-red-400 shadow-lg backdrop-blur-md transition-all hover:scale-105" data-i18n="captureBtn">
+                    拍照
+                </button>
+            </div>
+
+            <!-- 狀態與辨識按鈕 -->
+            <div class="mt-auto space-y-4">
+                <div class="h-6 flex justify-center items-center">
+                    <p id="status-text" class="text-center text-sm font-mono text-accent-sec status-message"></p>
+                    <div id="loading-spinner" class="hidden w-5 h-5 border-2 border-[var(--accent-primary)] border-t-transparent rounded-full animate-spin ml-2"></div>
+                </div>
+
+                <button id="recognize-btn" class="btn-tech btn-primary-theme w-full flex justify-center items-center px-6 py-4 rounded-xl text-lg font-bold disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                    <svg class="w-6 h-6 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 6.75h.75v.75h-.75v-.75zM6.75 16.5h.75v.75h-.75v-.75zM16.5 6.75h.75v.75h-.75v-.75zM13.5 13.5h.75v.75h-.75v-.75zM13.5 19.5h.75v.75h-.75v-.75zM19.5 13.5h.75v.75h-.75v-.75zM16.5 16.5h.75v.75h-.75v-.75z" />
+                    </svg>
+                    <span data-i18n="initScan">開始辨識</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 右側：結果儀表板 -->
+        <div class="w-full lg:w-2/3 p-6 lg:p-8 flex flex-col bg-[rgba(0,0,0,0.2)] lg:overflow-y-auto">
+            
+            <!-- 上半部：辨識結果 -->
+            <div class="flex flex-col mb-6">
+                <div class="flex justify-between items-center mb-4 border-b border-glass pb-2">
+                    <h2 class="text-xl font-bold text-main flex items-center tech-font tracking-wide">
+                        <span class="w-1 h-6 bg-[var(--accent-secondary)] mr-3 shadow-[0_0_10px_var(--accent-secondary)]"></span>
+                        <span data-i18n="resultsTitle">辨識結果</span>
+                    </h2>
+                    <button id="reset-btn" class="text-muted hover:text-red-400 transition-colors text-sm font-mono" title="清空所有資料" disabled data-i18n="clearData">
+                        [清空資料]
+                    </button>
+                </div>
+                
+                <!-- 操作按鈕群 -->
+                <div class="flex flex-wrap gap-3 mb-4">
+                    <button id="copy-table-btn" class="btn-tech btn-secondary-theme flex-1 px-4 py-2 rounded text-sm font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center" disabled>
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                        <span data-i18n="copyTsv">複製 (TSV)</span>
+                    </button>
+                    <button id="export-xlsx-btn" class="btn-tech btn-secondary-theme flex-1 px-4 py-2 rounded text-sm font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center" disabled>
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        <span data-i18n="exportXlsx">匯出 Excel</span>
+                    </button>
+                    <button id="delete-row-btn" class="btn-tech flex-none px-4 py-2 bg-transparent border border-red-500/50 rounded text-sm font-medium text-red-500 hover:bg-red-500/10 hover:border-red-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    </button>
+                </div>
+
+                <!-- 結果表格 (響應式高度) -->
+                <div class="h-[400px] lg:h-[45vh] overflow-hidden rounded-lg border border-glass relative" style="background: rgba(0,0,0,0.2)">
+                    <div class="absolute inset-0 overflow-auto custom-scrollbar">
+                        <table class="min-w-full divide-y divide-glass tech-table">
+                            <thead class="sticky top-0 z-10">
+                                <tr>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider min-w-[100px]" data-i18n="colId">財產編號</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider min-w-[100px]" data-i18n="colDate">取得日期</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider min-w-[80px]" data-i18n="colLife">年限</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider min-w-[150px]" data-i18n="colName">財產名稱</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider min-w-[150px]" data-i18n="colSpec">規格</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider min-w-[100px]" data-i18n="colDept">保管單位</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider min-w-[150px]" data-i18n="colRemark">備註</th>
+                                </tr>
+                            </thead>
+                            <tbody id="result-table-body" class="divide-y divide-slate-700/50">
+                                <!-- JS 動態填入 -->
+                            </tbody>
+                        </table>
+                        <div id="no-data-msg" class="absolute inset-0 flex flex-col items-center justify-center text-muted pointer-events-none">
+                            <svg class="w-16 h-16 mb-4 opacity-30" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                            <p class="text-sm tech-font tracking-widest" data-i18n="awaitingData">等待資料輸入...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 下半部：Google 試算表整合 -->
+            <div class="flex flex-col flex-1 pt-6 border-t border-glass">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-bold text-main flex items-center tech-font">
+                        <svg class="w-5 h-5 text-green-500 mr-2" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm0 22C6.486 22 2 17.514 2 12S6.486 2 12 2s10 4.486 10 10-4.486 10-10 10zm-2-4V6h7v4h-3v2h3v4h-7z"/></svg>
+                        <span data-i18n="gSheetsTitle">Google 試算表整合</span>
+                    </h2>
+                    <!-- 模式切換 -->
+                    <div class="flex bg-[var(--input-bg)] p-1 rounded-lg border border-glass">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="sheet-mode" id="mode-simple" value="simple" class="peer sr-only" checked>
+                            <span class="px-3 py-1 rounded text-xs font-medium text-muted peer-checked:bg-[var(--glass-border)] peer-checked:text-accent peer-checked:shadow-sm transition-all inline-block" data-i18n="modeSimple">簡易</span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="sheet-mode" id="mode-complex" value="complex" class="peer sr-only">
+                            <span class="px-3 py-1 rounded text-xs font-medium text-muted peer-checked:bg-[var(--glass-border)] peer-checked:text-accent peer-checked:shadow-sm transition-all inline-block" data-i18n="modeApi">API</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="p-6 rounded-xl border border-glass flex-1 flex flex-col" style="background: var(--input-bg)">
+                    
+                    <!-- 簡易模式 UI -->
+                    <div id="simple-mode-ui" class="flex flex-col flex-1 justify-center">
+                        <div class="w-full max-w-2xl mx-auto space-y-5">
+                            <div class="input-group">
+                                <label for="google-sheet-link-simple" class="text-xs text-muted mb-1 block" data-i18n="targetUrl">試算表網址</label>
+                                <input type="url" id="google-sheet-link-simple" class="tech-input" placeholder="https://docs.google.com/spreadsheets/...">
+                                <div class="input-highlight"></div>
+                            </div>
+                            <button id="copy-and-open-g-sheet-btn" class="btn-tech btn-secondary-theme w-full flex justify-center items-center px-6 py-4 rounded text-base font-bold disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                                <span class="mr-2" data-i18n="copyLaunch">複製並開啟</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- API 模式 UI -->
+                    <div id="complex-mode-ui" class="hidden flex-col h-full">
+                        <div class="flex justify-between mb-4">
+                             <button id="open-guide-btn" class="text-xs text-accent-sec hover:underline flex items-center" data-i18n="configGuide">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                設定教學
+                            </button>
+                            <div class="flex gap-2 items-center" id="auth-section">
+                                <span id="auth-status" class="text-xs text-muted mr-2 font-mono" data-i18n="statusDisconnected">未登入</span>
+                                <button id="init-auth-btn" class="px-3 py-1 bg-blue-600/80 hover:bg-blue-500 text-white text-xs rounded border border-blue-500 transition" data-i18n="btnLogin">登入 Google</button>
+                                <button id="sign-out-btn" class="hidden px-3 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs rounded border border-slate-600 transition" data-i18n="btnLogout">登出</button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4 mb-4">
+                            <div class="input-group">
+                                <label class="block text-xs font-medium text-muted mb-1">CLIENT ID</label>
+                                <input type="password" id="gcp-client-id" class="tech-input">
+                                <div class="input-highlight"></div>
+                            </div>
+                            <div class="input-group">
+                                <label class="block text-xs font-medium text-muted mb-1">API KEY</label>
+                                <input type="password" id="gcp-api-key" class="tech-input">
+                                <div class="input-highlight"></div>
+                            </div>
+                        </div>
+
+                        <div class="mt-auto">
+                            <div class="input-group mb-3">
+                                <label class="block text-xs font-medium text-muted mb-1" data-i18n="sheetIdLabel">試算表 ID / 網址</label>
+                                <input type="text" id="spreadsheet-id-input" class="tech-input" placeholder="貼上網址...">
+                                <div class="input-highlight"></div>
+                            </div>
+                            <button id="append-to-sheet-btn" class="btn-tech w-full px-6 py-3 border border-transparent text-base font-bold rounded text-white bg-green-600 hover:bg-green-500 disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_15px_rgba(34,197,94,0.4)]" disabled data-i18n="uploadData">
+                                寫入資料
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 全螢幕教學 Modal (略微調整樣式以適應主題) -->
+    <div id="guide-modal" class="fixed inset-0 z-50 hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        <div id="guide-modal-backdrop" class="fixed inset-0 bg-black/80 backdrop-blur-sm transition-opacity"></div>
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+            <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
+                <div class="relative transform overflow-hidden rounded-2xl bg-slate-900 border border-slate-700 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-3xl" style="background: var(--bg-body); border-color: var(--glass-border);">
+                    <div class="px-6 py-6">
+                         <div class="flex justify-between items-center mb-6 pb-4 border-b" style="border-color: var(--glass-border)">
+                            <h3 class="text-xl font-bold leading-6 text-accent tech-font" id="modal-title" data-i18n="guideTitle">系統設定指南</h3>
+                            <button id="close-modal-x" class="text-muted hover:text-main transition">
+                                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                            </button>
+                        </div>
+                        <div class="mt-2 max-h-[60vh] overflow-y-auto pr-4 space-y-8 text-main">
+                            <!-- 教學內容文字顏色調整為 var(--text-main) -->
+                            <div>
+                                <h4 class="text-lg font-bold text-accent-sec mb-3 flex items-center" data-i18n="guideGeminiTitle">
+                                    一、Gemini API (文字辨識)
+                                </h4>
+                                <ol class="list-decimal list-inside space-y-2 text-sm ml-2" data-i18n="guideGeminiSteps">
+                                    <li class="guide-step">前往 <a href="https://ai.google.dev/makersuite" target="_blank" class="text-accent hover:underline">Google AI Studio</a>。</li>
+                                    <li class="guide-step">點選 <strong>Get API key</strong> > <strong>Create API key</strong>。</li>
+                                    <li class="guide-step">複製金鑰貼回本工具。</li>
+                                </ol>
+                            </div>
+                            <div>
+                                <h4 class="text-lg font-bold text-green-400 mb-3 flex items-center" data-i18n="guideSheetsTitle">
+                                    二、Google Sheets API (自動寫入)
+                                </h4>
+                                <p class="text-xs text-muted mb-4 bg-white/5 p-2 rounded border border-white/10" data-i18n="guideSheetsNote">API 模式專用，簡易模式無需設定。</p>
+                                <ol class="list-decimal list-inside space-y-3 text-sm ml-2">
+                                    <li class="guide-step">前往 <a href="https://console.cloud.google.com/" target="_blank" class="text-accent hover:underline">Google Cloud Console</a> 建立專案。</li>
+                                    <li class="guide-step">啟用 <span class="bg-white/10 px-1 rounded text-accent-danger">Google Sheets API</span>。</li>
+                                    <li class="guide-step">設定 <strong>OAuth 同意畫面</strong> (外部, 加入測試者 Email)。</li>
+                                    <li class="guide-step">建立憑證：
+                                        <ul class="list-disc list-inside ml-5 mt-1 text-xs text-muted">
+                                            <li><strong>API Key</strong> (複製貼上)。</li>
+                                            <li><strong>OAuth Client ID</strong> (網頁應用程式，來源加入 localhost)。</li>
+                                        </ul>
+                                    </li>
+                                </ol>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white/5 px-6 py-4 flex flex-row-reverse">
+                        <button id="close-modal-btn" type="button" class="btn-tech inline-flex justify-center rounded bg-slate-700 px-5 py-2 text-sm font-medium text-white hover:bg-slate-600 border border-slate-600" data-i18n="close">關閉</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 翻譯資料 ---
+        const translations = {
+            zh: {
+                appTitle: "智慧辨識系統",
+                appSubtitle: "智慧財產編號辨識終端 V2.0",
+                geminiKeyLabel: "GEMINI API 金鑰",
+                howToGet: "如何取得?",
+                save: "儲存",
+                statusLabel: "狀態",
+                defaultKey: "預設金鑰",
+                customKey: "自訂金鑰",
+                uploadBtn: "上傳圖片",
+                cameraBtn: "開啟相機",
+                captureBtn: "拍照",
+                initScan: "開始辨識",
+                updateRow: "更新資料",
+                resultsTitle: "辨識結果",
+                clearData: "[清空資料]",
+                copyTsv: "複製 (TSV)",
+                exportXlsx: "匯出 Excel",
+                colId: "財產編號",
+                colDate: "取得日期",
+                colLife: "年限",
+                colName: "財產名稱",
+                colSpec: "規格",
+                colDept: "保管單位",
+                colRemark: "備註",
+                awaitingData: "等待資料輸入...",
+                gSheetsTitle: "Google 試算表整合",
+                modeSimple: "簡易",
+                modeApi: "API",
+                targetUrl: "試算表網址",
+                copyLaunch: "複製並開啟",
+                configGuide: "設定教學",
+                statusDisconnected: "未登入",
+                statusConnected: "已登入",
+                btnLogin: "登入 Google",
+                btnLogout: "登出",
+                sheetIdLabel: "試算表 ID / 網址",
+                uploadData: "寫入資料",
+                guideTitle: "系統設定指南",
+                guideGeminiTitle: "一、Gemini API (文字辨識)",
+                guideSheetsTitle: "二、Google Sheets API (自動寫入)",
+                guideSheetsNote: "API 模式專用，簡易模式無需設定。",
+                close: "關閉",
+                statusProcessing: "處理中...",
+                statusNoImage: "請先上傳圖片",
+                statusNoData: "未找到資料",
+                statusAdded: "新增",
+                statusUpdated: "已更新",
+                statusError: "錯誤",
+                statusCopied: "已複製",
+                statusDeleted: "已刪除",
+                statusExported: "已匯出",
+                statusCleared: "已清空",
+                guideGeminiSteps: `
+                    <li class="guide-step">前往 <a href="https://ai.google.dev/makersuite" target="_blank" class="text-accent hover:underline">Google AI Studio</a>。</li>
+                    <li class="guide-step">點選 <strong>Get API key</strong> > <strong>Create API key</strong>。</li>
+                    <li class="guide-step">複製金鑰貼回本工具。</li>`
+            },
+            en: {
+                appTitle: "OCR SYSTEM",
+                appSubtitle: "Intelligent Asset ID Recognition Terminal V2.0",
+                geminiKeyLabel: "GEMINI API KEY",
+                howToGet: "How to get?",
+                save: "SAVE",
+                statusLabel: "STATUS",
+                defaultKey: "DEFAULT",
+                customKey: "CUSTOM",
+                uploadBtn: "UPLOAD IMAGE",
+                cameraBtn: "OPEN CAMERA",
+                captureBtn: "CAPTURE",
+                initScan: "INITIATE SCAN",
+                updateRow: "UPDATE ROW",
+                resultsTitle: "DATA RESULTS",
+                clearData: "[CLEAR DATA]",
+                copyTsv: "COPY (TSV)",
+                exportXlsx: "EXPORT XLSX",
+                colId: "ASSET ID",
+                colDate: "DATE",
+                colLife: "LIFE",
+                colName: "NAME",
+                colSpec: "SPEC",
+                colDept: "DEPT",
+                colRemark: "REMARK",
+                awaitingData: "AWAITING DATA STREAM...",
+                gSheetsTitle: "GOOGLE SHEETS LINK",
+                modeSimple: "SIMPLE",
+                modeApi: "API",
+                targetUrl: "TARGET URL",
+                copyLaunch: "COPY & LAUNCH",
+                configGuide: "CONFIG GUIDE",
+                statusDisconnected: "DISCONNECTED",
+                statusConnected: "CONNECTED",
+                btnLogin: "LOGIN",
+                btnLogout: "LOGOUT",
+                sheetIdLabel: "SPREADSHEET ID / URL",
+                uploadData: "UPLOAD DATA",
+                guideTitle: "SYSTEM CONFIGURATION GUIDE",
+                guideGeminiTitle: "1. Gemini API (Required)",
+                guideSheetsTitle: "2. Google Sheets API (Optional)",
+                guideSheetsNote: "Required for API Mode only.",
+                close: "CLOSE",
+                statusProcessing: "PROCESSING...",
+                statusNoImage: "NO IMAGE",
+                statusNoData: "NO DATA FOUND",
+                statusAdded: "ADDED",
+                statusUpdated: "UPDATED",
+                statusError: "ERROR",
+                statusCopied: "COPIED",
+                statusDeleted: "DELETED",
+                statusExported: "EXPORTED",
+                statusCleared: "CLEARED",
+                guideGeminiSteps: `
+                    <li class="guide-step">Go to <a href="https://ai.google.dev/makersuite" target="_blank" class="text-accent hover:underline">Google AI Studio</a>.</li>
+                    <li class="guide-step">Click <strong>Get API key</strong> > <strong>Create API key</strong>.</li>
+                    <li class="guide-step">Copy the key and paste it here.</li>`
+            }
+        };
+
+        let currentLang = 'zh';
+
+        // --- 狀態與 DOM -----------------------------------------------------
+
+        const dom = {
+            apiKeyInput: document.getElementById('api-key-input'),
+            saveApiKeyBtn: document.getElementById('save-api-key-btn'),
+            apiKeyStatus: document.getElementById('api-key-status'),
+            currentApiKeyDisplay: document.getElementById('current-api-key-display'),
+            imageUpload: document.getElementById('image-upload'),
+            startCameraBtn: document.getElementById('start-camera-btn'),
+            imagePreview: document.getElementById('image-preview'),
+            videoFeed: document.getElementById('video-feed'),
+            captureBtn: document.getElementById('capture-btn'),
+            statusText: document.getElementById('status-text'),
+            loadingSpinner: document.getElementById('loading-spinner'),
+            recognizeBtn: document.getElementById('recognize-btn'),
+            copyTableBtn: document.getElementById('copy-table-btn'),
+            deleteRowBtn: document.getElementById('delete-row-btn'),
+            exportXlsxBtn: document.getElementById('export-xlsx-btn'),
+            resetBtn: document.getElementById('reset-btn'),
+            resultTableBody: document.getElementById('result-table-body'),
+            noDataMsg: document.getElementById('no-data-msg'),
+            modeSimpleRadio: document.getElementById('mode-simple'),
+            modeComplexRadio: document.getElementById('mode-complex'),
+            simpleModeUi: document.getElementById('simple-mode-ui'),
+            googleSheetLinkSimple: document.getElementById('google-sheet-link-simple'),
+            copyAndOpenGSheetBtn: document.getElementById('copy-and-open-g-sheet-btn'),
+            complexModeUi: document.getElementById('complex-mode-ui'),
+            gcpClientIdInput: document.getElementById('gcp-client-id'),
+            gcpApiKeyInput: document.getElementById('gcp-api-key'),
+            initAuthBtn: document.getElementById('init-auth-btn'),
+            signOutBtn: document.getElementById('sign-out-btn'),
+            authStatus: document.getElementById('auth-status'),
+            spreadsheetIdInput: document.getElementById('spreadsheet-id-input'),
+            appendToSheetBtn: document.getElementById('append-to-sheet-btn'),
+            openGeminiGuideBtn: document.getElementById('open-gemini-guide-btn'),
+            openGuideBtn: document.getElementById('open-guide-btn'),
+            guideModal: document.getElementById('guide-modal'),
+            closeModalBtn: document.getElementById('close-modal-btn'),
+            closeModalX: document.getElementById('close-modal-x'),
+            guideModalBackdrop: document.getElementById('guide-modal-backdrop'),
+            scannerLine: document.getElementById('scanner-line'),
+            langBtns: document.querySelectorAll('.lang-btn'),
+            themeBtns: document.querySelectorAll('.theme-btn'), // 主題按鈕
+        };
+
+        const state = {
+            base64Image: null,
+            stream: null,
+            customApiKey: null,
+            recognizedData: [], 
+            selectedRowIndex: -1, 
+            loadingJobs: 0,
+            sheetMode: 'simple',
+            gcpClientId: null,
+            gcpApiKey: null,
+            gapiInited: false,
+            gisInited: false,
+            tokenClient: null,
+            isAuthorized: false,
+            theme: 'default' // 預設主題
+        };
+
+        const API_PROMPT = 
+"你是一個高準確度的 OCR 辨識助理。\n" +
+"你的任務是辨識圖片中的財產標籤文字，並只回傳一個 JSON 陣列。\n" +
+"圖片中可能有多個財產標籤，請將每一個標籤辨識為陣列中的一個物件。\n\n" +
+"請嚴格依照以下 JSON 格式回傳，陣列中每個物件都必須包含 6 個鍵：\n" +
+"1. \"propertyId\": (財產編號)\n" +
+"2. \"acquisitionDate\": (取得日期)\n" +
+"3. \"serviceLife\": (使用年限)\n" +
+"4. \"propertyName\": (財產名稱)\n" +
+"5. \"specification\": (規格)\n" +
+"6. \"department\": (保管單位)\n\n" +
+"例如:\n" +
+"[\n" +
+"  {\n" +
+"    \"propertyId\": \"123456\",\n" +
+"    \"acquisitionDate\": \"2025-01-01\",\n" +
+"    \"serviceLife\": \"5\",\n" +
+"    \"propertyName\": \"筆記型電腦\",\n" +
+"    \"specification\": \"ABC-123\",\n" +
+"    \"department\": \"資訊室\"\n" +
+"  }\n" +
+"]\n\n" +
+"**重要規則：**\n" +
+"- **嚴格限制：** 每個欄位（例如 \"propertyName\"）的值 **只能** 包含它自己那一行的文字，**絕對不能** 包含下一個欄位（例如 \"specification\"）的標題或內容。\n" +
+"- 如果某個欄位在圖片中找不到對應文字，請回傳空字串 \"\"。\n" +
+"- **請忽略圖片底部任何關於「109年度中小學資訊科技教室電腦設備汰舊換新」的文字。**\n" +
+"- **請忽略規格 (specification) 欄位中的「主機型號:」文字，只保留後面的內容。**\n" +
+"- **請忽略所有欄位中被切掉的文字，只保留其它的內容。**\n" +
+"- **狀態判斷邏輯：**\n" +
+"  1. **嚴重錯誤**：如果圖片完全無法辨識，或者這六個欄位**全部都找不到**，請回傳一個物件，其中 'propertyId' 填入 '格式錯誤 找不到文字 目前格式為(請簡述你看到的格式)'，其他欄位填入空字串。\n" +
+"  2. **找不到特定欄位**：如果圖片中是有財產標籤的，但**找不到某個欄位的標題**（例如找不到「規格」這兩個字），該欄位請填入 '找不到規格欄位'（請替換為該欄位名稱）。\n" +
+"  3. **欄位空白**：如果找到了欄位標題，但其內容為空（例如有「規格：」但後面沒字），該欄位請填入 '欄位規格是空的'（請替換為該欄位名稱）。\n" +
+"- 不要回傳 \"json\" 標記，直接回傳 JSON。\n";
+
+        const DISCOVERY_DOC = 'https://sheets.googleapis.com/$discovery/rest?version=v4';
+        const SCOPES = 'https://www.googleapis.com/auth/spreadsheets';
+
+        // --- 主題切換邏輯 ---
+        function setTheme(theme) {
+            state.theme = theme;
+            document.documentElement.setAttribute('data-theme', theme);
+            localStorage.setItem('theme', theme);
+            
+            dom.themeBtns.forEach(btn => {
+                if (btn.dataset.theme === theme) btn.classList.add('active');
+                else btn.classList.remove('active');
+            });
+        }
+
+        // --- 語言切換邏輯 ---
+        function setLanguage(lang) {
+            currentLang = lang;
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (translations[lang][key]) {
+                    if (el.innerHTML && key === 'guideGeminiSteps') {
+                        el.innerHTML = translations[lang][key]; // 特殊處理 HTML 內容
+                    } else {
+                        el.textContent = translations[lang][key];
+                    }
+                }
+            });
+            dom.langBtns.forEach(btn => {
+                if (btn.dataset.lang === lang) btn.classList.add('active');
+                else btn.classList.remove('active');
+            });
+            updateDOM();
+        }
+
+        async function initializeGapiClient() {
+            if (!state.gcpApiKey) {
+                console.warn("GCP API Key 尚未設定。");
+                return;
+            }
+            try {
+                await gapi.client.init({
+                    apiKey: state.gcpApiKey,
+                    discoveryDocs: [DISCOVERY_DOC],
+                });
+                state.gapiInited = true;
+                updateAuthUI();
+            } catch (error) {
+                console.error("Error initializing GAPI client:", error);
+                updateStatus(translations[currentLang].statusError, true);
+            }
+        }
+
+        function initAuth() {
+            state.gcpClientId = dom.gcpClientIdInput.value.trim();
+            state.gcpApiKey = dom.gcpApiKeyInput.value.trim();
+
+            if (!state.gcpClientId || !state.gcpApiKey) {
+                alert('請輸入 GCP Client ID 和 GCP API Key');
+                return;
+            }
+            
+            updateStatus(translations[currentLang].statusProcessing, false);
+            dom.initAuthBtn.disabled = true;
+
+            localStorage.setItem('gcpClientId', state.gcpClientId);
+            localStorage.setItem('gcpApiKey', state.gcpApiKey);
+            
+            if (typeof gapi === 'undefined' || typeof google === 'undefined' || !window.gapiScriptLoaded || !window.gisScriptLoaded) {
+                 updateStatus('API Loading...', true);
+                 dom.initAuthBtn.disabled = false;
+                 return;
+            }
+
+            gapi.load('client', initializeGapiClient);
+            state.gisInited = true; 
+
+            try {
+                state.tokenClient = google.accounts.oauth2.initTokenClient({
+                    client_id: state.gcpClientId,
+                    scope: SCOPES,
+                    callback: authCallback,
+                });
+            } catch (error) {
+                console.error("Error initializing GIS client:", error);
+                updateStatus(translations[currentLang].statusError, true);
+                dom.initAuthBtn.disabled = false;
+                return;
+            }
+                
+            const checkReadyInterval = setInterval(() => {
+                if (state.gapiInited && state.gisInited && state.tokenClient) { 
+                    clearInterval(checkReadyInterval);
+                    dom.initAuthBtn.disabled = false;
+                    updateStatus('Ready', false);
+                    handleAuthClick();
+                }
+            }, 100);
+        }
+
+        function handleAuthClick() {
+            if (state.tokenClient) {
+                state.tokenClient.requestAccessToken();
+            } else {
+                updateStatus('GIS Error', true);
+            }
+        }
+
+        function handleSignoutClick() {
+            const token = gapi.client.getToken();
+            if (token) {
+                google.accounts.oauth2.revoke(token.access_token, () => {
+                    gapi.client.setToken(null);
+                    state.isAuthorized = false;
+                    updateAuthUI();
+                    updateStatus(translations[currentLang].btnLogout, false);
+                });
+            }
+        }
+
+        function authCallback(tokenResponse) {
+            if (tokenResponse && tokenResponse.access_token) {
+                gapi.client.setToken(tokenResponse);
+                state.isAuthorized = true;
+                updateAuthUI();
+                updateStatus(translations[currentLang].statusConnected, false);
+            } else {
+                console.error("Invalid token response:", tokenResponse);
+                updateStatus(translations[currentLang].statusError, true);
+                state.isAuthorized = false;
+                updateAuthUI();
+            }
+        }
+        
+        function updateAuthUI() {
+            const t = translations[currentLang];
+            if (state.isAuthorized) {
+                dom.authStatus.textContent = t.statusConnected;
+                dom.authStatus.className = 'text-xs text-green-400 font-mono mr-2';
+                dom.initAuthBtn.style.display = 'none';
+                dom.signOutBtn.style.display = 'block';
+                dom.appendToSheetBtn.disabled = state.recognizedData.length === 0 || state.loadingJobs > 0;
+            } else {
+                dom.authStatus.textContent = t.statusDisconnected;
+                dom.authStatus.className = 'text-xs text-red-400 font-mono mr-2';
+                dom.initAuthBtn.style.display = 'block';
+                dom.signOutBtn.style.display = 'none';
+                dom.appendToSheetBtn.disabled = true;
+            }
+        }
+        
+        function loadGcpCredentials() {
+            const savedClientId = localStorage.getItem('gcpClientId');
+            const savedApiKey = localStorage.getItem('gcpApiKey');
+            if (savedClientId) {
+                dom.gcpClientIdInput.value = savedClientId;
+            }
+            if (savedApiKey) {
+                dom.gcpApiKeyInput.value = savedApiKey;
+            }
+        }
+        
+        async function appendToGoogleSheet() {
+            const t = translations[currentLang];
+            if (!state.isAuthorized) {
+                updateStatus(t.statusDisconnected, true);
+                return;
+            }
+            
+            let spreadsheetId = dom.spreadsheetIdInput.value.trim();
+            const match = spreadsheetId.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+            if (match && match[1]) {
+                spreadsheetId = match[1];
+                dom.spreadsheetIdInput.value = spreadsheetId;
+            }
+
+            if (!spreadsheetId) {
+                alert("ID Error");
+                return;
+            }
+            
+            if (state.recognizedData.length === 0) {
+                updateStatus(t.statusNoData, true);
+                return;
+            }
+            
+            updateStatus(t.statusProcessing, false);
+            dom.appendToSheetBtn.disabled = true;
+            
+            try {
+                const headers = ["財產編號", "取得日期", "使用年限", "財產名稱", "規格", "保管單位", "備註"];
+                const data = state.recognizedData.map(row => [
+                    row.propertyId,
+                    row.acquisitionDate,
+                    row.serviceLife,
+                    row.propertyName,
+                    row.specification,
+                    row.department,
+                    row.remark || ""
+                ]);
+                
+                const getResponse = await gapi.client.sheets.spreadsheets.values.get({
+                    spreadsheetId: spreadsheetId,
+                    range: 'Sheet1!A1:G1',
+                });
+
+                let valuesToAppend = [];
+                if (!getResponse.result.values || getResponse.result.values.length === 0) {
+                    valuesToAppend = [headers, ...data];
+                } else {
+                    valuesToAppend = data;
+                }
+
+                const response = await gapi.client.sheets.spreadsheets.values.append({
+                    spreadsheetId: spreadsheetId,
+                    range: 'Sheet1!A1',
+                    valueInputOption: 'USER_ENTERED',
+                    resource: {
+                        values: valuesToAppend,
+                    },
+                });
+                
+                const cellsAppended = response.result.updates.updatedCells;
+                updateStatus(`${t.statusAdded} ${cellsAppended}`, false);
+                
+            } catch (err) {
+                console.error('寫入 Google Sheet 失敗:', err);
+                updateStatus(t.statusError, true);
+            } finally {
+                dom.appendToSheetBtn.disabled = !state.isAuthorized;
+            }
+        }
+        
+        function copyAndOpenGoogleSheet() {
+            const t = translations[currentLang];
+            const url = dom.googleSheetLinkSimple.value.trim();
+            if (!url.startsWith('http')) {
+                alert("URL Error");
+                return;
+            }
+            
+            const copySuccess = copyTableData();
+            if (!copySuccess) {
+                updateStatus(t.statusError, true);
+                return;
+            }
+            
+            try {
+                window.open(url, '_blank');
+                updateStatus(t.statusCopied, false);
+            } catch (e) {
+                console.error("開啟新分頁失敗:", e);
+                updateStatus(t.statusError, true);
+            }
+        }
+
+
+        function loadCustomApiKey() {
+            const savedKey = localStorage.getItem('customGeminiApiKey');
+            const t = translations[currentLang];
+            if (savedKey) {
+                testApiKey(savedKey, (isValid) => {
+                    if (isValid) {
+                        state.customApiKey = savedKey;
+                        dom.apiKeyInput.value = savedKey;
+                        dom.currentApiKeyDisplay.textContent = t.customKey;
+                        dom.currentApiKeyDisplay.className = "font-mono text-green-400";
+                    } else {
+                        clearCustomApiKey(t.statusError);
+                    }
+                });
+            } else {
+                dom.currentApiKeyDisplay.textContent = t.defaultKey;
+                dom.currentApiKeyDisplay.className = "font-mono text-slate-500";
+            }
+        }
+
+        function saveCustomApiKey() {
+            const t = translations[currentLang];
+            const keyInput = dom.apiKeyInput.value.trim();
+            if (keyInput) {
+                const fullKey = keyInput;
+                updateStatus(t.statusProcessing, false);
+                dom.saveApiKeyBtn.disabled = true;
+
+                testApiKey(fullKey, (isValid) => {
+                    dom.saveApiKeyBtn.disabled = false;
+                    if (isValid) {
+                        localStorage.setItem('customGeminiApiKey', fullKey);
+                        state.customApiKey = fullKey;
+                        dom.apiKeyInput.value = fullKey;
+                        dom.apiKeyStatus.textContent = 'VALID';
+                        dom.apiKeyStatus.className = 'text-xs text-green-400 font-mono mt-1';
+                        dom.currentApiKeyDisplay.textContent = t.customKey;
+                        dom.currentApiKeyDisplay.className = "font-mono text-green-400";
+                        setTimeout(() => { dom.apiKeyStatus.textContent = ''; }, 3000);
+                        updateStatus('', false);
+                    } else {
+                        clearCustomApiKey(t.statusError);
+                        updateStatus(t.statusError, true);
+                    }
+                });
+            } else {
+                clearCustomApiKey(t.statusCleared, 'text-slate-500');
+            }
+        }
+
+        async function testApiKey(key, callback) {
+            const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${key}`;
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: "test" }] }] })
+                });
+                callback(response.ok);
+            } catch (error) {
+                console.error('Key test failed:', error);
+                callback(false);
+            }
+        }
+
+        function clearCustomApiKey(message, colorClass = 'text-red-400') {
+            const t = translations[currentLang];
+            localStorage.removeItem('customGeminiApiKey');
+            state.customApiKey = null;
+            dom.apiKeyInput.value = '';
+            dom.apiKeyStatus.textContent = message;
+            dom.apiKeyStatus.className = `text-xs ${colorClass} font-mono mt-1`;
+            dom.currentApiKeyDisplay.textContent = t.defaultKey;
+            dom.currentApiKeyDisplay.className = "font-mono text-slate-500";
+            setTimeout(() => { dom.apiKeyStatus.textContent = ''; }, 3000);
+        }
+
+        function getApiKey() {
+            return state.customApiKey || "";
+        }
+
+        function handleImageUpload(event) {
+            const t = translations[currentLang];
+            stopCamera();
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    dom.imagePreview.src = e.target.result;
+                    state.base64Image = e.target.result.split(',')[1];
+                    updateStatus('OK', false);
+                    updateDOM();
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        async function startCamera() {
+            const t = translations[currentLang];
+            stopCamera();
+            try {
+                state.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                dom.videoFeed.srcObject = state.stream;
+                dom.videoFeed.style.display = 'block';
+                dom.imagePreview.style.display = 'none';
+                dom.captureBtn.style.display = 'block';
+                updateStatus('CAMERA', false);
+                state.base64Image = null;
+                updateDOM();
+            } catch (err) {
+                console.error("無法存取相機: ", err);
+                updateStatus(t.statusError, true);
+            }
+        }
+
+        function stopCamera() {
+            if (state.stream) {
+                state.stream.getTracks().forEach(track => track.stop());
+                state.stream = null;
+            }
+            dom.videoFeed.style.display = 'none';
+            dom.videoFeed.srcObject = null;
+            dom.captureBtn.style.display = 'none';
+            dom.imagePreview.style.display = 'block';
+        }
+
+        function captureImage() {
+            if (state.stream) {
+                const canvas = document.createElement('canvas');
+                canvas.width = dom.videoFeed.videoWidth;
+                canvas.height = dom.videoFeed.videoHeight;
+                const context = canvas.getContext('2d');
+                context.drawImage(dom.videoFeed, 0, 0, canvas.width, canvas.height);
+                const dataUrl = canvas.toDataURL('image/jpeg');
+                dom.imagePreview.src = dataUrl;
+                state.base64Image = dataUrl.split(',')[1];
+                stopCamera();
+                updateStatus('CAPTURED', false);
+                updateDOM();
+            }
+        }
+
+        async function performOCR() {
+            const t = translations[currentLang];
+            if (!state.base64Image) {
+                updateStatus(t.statusNoImage, true);
+                return;
+            }
+            state.loadingJobs++;
+            updateDOM();
+            try {
+                const result = await callGeminiAPI(state.base64Image);
+                if (!Array.isArray(result)) {
+                    throw new Error("API 格式錯誤");
+                }
+                const validResults = result.filter(item => 
+                    item.propertyId || item.acquisitionDate || item.serviceLife || 
+                    item.propertyName || item.specification || item.department
+                );
+                if (validResults.length === 0) {
+                    updateStatus(t.statusNoData, false);
+                } else {
+                    if (state.selectedRowIndex > -1) {
+                        const updatedRow = validResults[0] || {};
+                        const existingRemark = state.recognizedData[state.selectedRowIndex].remark || "";
+                        state.recognizedData[state.selectedRowIndex] = {
+                            propertyId: updatedRow.propertyId || "",
+                            acquisitionDate: updatedRow.acquisitionDate || "",
+                            serviceLife: updatedRow.serviceLife || "",
+                            propertyName: updatedRow.propertyName || "",
+                            specification: updatedRow.specification || "",
+                            department: updatedRow.department || "",
+                            remark: existingRemark
+                        };
+                        updateStatus(`${t.statusUpdated} #${state.selectedRowIndex + 1}`, false);
+                        state.selectedRowIndex = -1;
+                    } else {
+                        validResults.forEach(item => {
+                            state.recognizedData.push({
+                                propertyId: item.propertyId || "",
+                                acquisitionDate: item.acquisitionDate || "",
+                                serviceLife: item.serviceLife || "",
+                                propertyName: item.propertyName || "",
+                                specification: item.specification || "",
+                                department: item.department || "",
+                                remark: ""
+                            });
+                        });
+                        updateStatus(`${t.statusAdded} ${validResults.length}`, false);
+                    }
+                }
+            } catch (error) {
+                console.error('OCR 失敗:', error);
+                updateStatus(`${t.statusError}: ${error.message}`, true);
+                if ((error.message.includes('401') || error.message.includes('403')) && state.customApiKey) {
+                    clearCustomApiKey(t.statusError);
+                }
+            } finally {
+                state.loadingJobs--;
+                updateDOM();
+                updateTable();
+            }
+        }
+
+        async function callGeminiAPI(base64Data) {
+            const API_KEY = getApiKey();
+            const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${API_KEY}`;
+            const payload = {
+                contents: [
+                    {
+                        parts: [
+                            { text: API_PROMPT },
+                            { inlineData: { mimeType: "image/jpeg", data: base64Data } }
+                        ]
+                    }
+                ],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                }
+            };
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if (!response.ok) {
+                throw new Error(`API FAILED: ${response.status}`);
+            }
+            const result = await response.json();
+            try {
+                const jsonText = result.candidates[0].content.parts[0].text;
+                return JSON.parse(jsonText);
+            } catch (e) {
+                throw new Error("JSON PARSE ERROR");
+            }
+        }
+
+        function updateDOM() {
+            const t = translations[currentLang];
+            const isLoading = state.loadingJobs > 0;
+            const hasData = state.recognizedData.length > 0;
+
+            if (isLoading) {
+                dom.loadingSpinner.style.display = 'block';
+                dom.statusText.style.display = 'block';
+                dom.statusText.textContent = `${t.statusProcessing} (${state.loadingJobs})`;
+                dom.statusText.className = 'text-center text-sm text-yellow-400 font-mono animate-pulse';
+                dom.scannerLine.classList.remove('hidden');
+            } else {
+                dom.loadingSpinner.style.display = 'none';
+                dom.scannerLine.classList.add('hidden');
+            }
+
+            dom.recognizeBtn.disabled = !state.base64Image;
+            dom.recognizeBtn.textContent = (state.selectedRowIndex > -1) ? t.updateRow : t.initScan;
+            dom.recognizeBtn.className = (state.selectedRowIndex > -1) 
+                ? "btn-tech w-full flex justify-center items-center px-6 py-4 rounded-xl text-lg font-bold text-white bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-400 hover:to-emerald-500 shadow-[0_0_20px_rgba(34,197,94,0.3)]"
+                : "btn-tech w-full flex justify-center items-center px-6 py-4 rounded-xl text-lg font-bold text-slate-900 bg-yellow-400 hover:bg-yellow-300 disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_20px_rgba(250,204,21,0.3)]";
+
+            dom.copyTableBtn.disabled = !hasData || isLoading;
+            dom.deleteRowBtn.disabled = (state.selectedRowIndex === -1) || isLoading;
+            dom.exportXlsxBtn.disabled = !hasData || isLoading;
+            dom.resetBtn.disabled = !hasData || isLoading;
+            
+            if (state.sheetMode === 'simple') {
+                dom.copyTableBtn.innerHTML = `<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>${t.copyLaunch}`;
+                dom.copyAndOpenGSheetBtn.disabled = !hasData || isLoading;
+            } else {
+                dom.copyTableBtn.innerHTML = `<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>${t.copyTsv}`;
+                updateAuthUI();
+            }
+            
+            dom.noDataMsg.style.display = hasData ? 'none' : 'flex';
+        }
+
+        function updateTable() {
+            dom.resultTableBody.innerHTML = '';
+            const fields = ['propertyId', 'acquisitionDate', 'serviceLife', 'propertyName', 'specification', 'department'];
+            
+            state.recognizedData.forEach((row, index) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-yellow-400/5 transition-colors border-b border-slate-700/50'; 
+                tr.dataset.index = index;
+                if (index === state.selectedRowIndex) {
+                    tr.classList.add('selected-row');
+                }
+
+                let html = '';
+                fields.forEach(field => {
+                    html += `
+                        <td class="px-4 py-3 text-sm align-top"> 
+                            <textarea 
+                                   class="editable-cell w-full bg-transparent border-b border-transparent focus:border-yellow-400 focus:ring-0 px-1 py-0.5 text-sm resize-none overflow-hidden block font-medium text-yellow-400 focus:text-yellow-300" 
+                                   data-index="${index}" data-field="${field}"
+                                   rows="1">${row[field] || ''}</textarea>
+                        </td>
+                    `;
+                });
+                
+                html += `
+                    <td class="px-4 py-3 text-sm align-top">
+                        <textarea 
+                               class="editable-cell w-full bg-transparent border-b border-transparent focus:border-yellow-400 focus:ring-0 px-1 py-0.5 text-sm resize-none overflow-hidden block font-medium text-yellow-400 focus:text-yellow-300" 
+                               data-index="${index}" data-field="remark"
+                               rows="1">${row.remark || ''}</textarea>
+                    </td>
+                `;
+                
+                tr.innerHTML = html;
+                
+                tr.addEventListener('click', (e) => {
+                    if (e.target.tagName.toLowerCase() !== 'textarea') {
+                        handleRowClick(index);
+                    }
+                });
+                
+                const textareas = tr.querySelectorAll('.editable-cell');
+                textareas.forEach(ta => {
+                    const autoResize = () => {
+                        ta.style.height = 'auto';
+                        ta.style.height = ta.scrollHeight + 'px';
+                    };
+                    ta.addEventListener('input', (e) => {
+                        const field = e.target.dataset.field;
+                        const idx = e.target.dataset.index;
+                        state.recognizedData[idx][field] = e.target.value;
+                        autoResize();
+                    });
+                    requestAnimationFrame(autoResize);
+                });
+
+                dom.resultTableBody.appendChild(tr);
+            });
+            updateDOM();
+        }
+
+        function handleRowClick(index) {
+            if (state.loadingJobs > 0) return;
+            if (state.selectedRowIndex === index) {
+                state.selectedRowIndex = -1;
+            } else {
+                state.selectedRowIndex = index;
+            }
+            updateTable();
+        }
+
+        function updateStatus(text, isError = false) {
+            if (state.loadingJobs > 0 && !isError) return;
+            if (updateStatus.timeoutId) {
+                clearTimeout(updateStatus.timeoutId);
+                updateStatus.timeoutId = null;
+            }
+            if (state.loadingJobs === 0) dom.loadingSpinner.style.display = 'none';
+            
+            dom.statusText.style.display = 'block';
+            dom.statusText.textContent = text;
+            dom.statusText.className = isError ? 'text-center text-sm text-red-400 font-mono status-message' : 'text-center text-sm text-cyan-400 font-mono status-message';
+            
+            updateStatus.timeoutId = setTimeout(() => {
+                dom.statusText.style.opacity = '0';
+                setTimeout(() => { 
+                    if(state.loadingJobs === 0) dom.statusText.textContent = '';
+                    dom.statusText.style.opacity = '1';
+                }, 500);
+            }, 3000);
+        }
+        
+        function setSheetMode(mode) {
+            state.sheetMode = mode;
+            if (mode === 'simple') {
+                dom.simpleModeUi.style.display = 'flex'; 
+                dom.complexModeUi.style.display = 'none';
+                localStorage.setItem('sheetMode', 'simple');
+            } else {
+                dom.simpleModeUi.style.display = 'none';
+                dom.complexModeUi.style.display = 'flex';
+                localStorage.setItem('sheetMode', 'complex');
+            }
+            updateDOM();
+        }
+
+        function deleteSelectedRow() {
+            const t = translations[currentLang];
+            if (state.selectedRowIndex > -1) {
+                state.recognizedData.splice(state.selectedRowIndex, 1);
+                state.selectedRowIndex = -1;
+                updateTable();
+                updateStatus(t.statusDeleted, false);
+            }
+        }
+
+        function exportToXLSX() {
+            const t = translations[currentLang];
+            if (state.recognizedData.length === 0) return;
+            const headers = ["財產編號", "取得日期", "使用年限", "財產名稱", "規格", "保管單位", "備註"];
+            const data = state.recognizedData.map(row => [
+                row.propertyId, row.acquisitionDate, row.serviceLife,
+                row.propertyName, row.specification, row.department,
+                row.remark || ""
+            ]);
+            const exportData = [headers, ...data];
+            const ws = XLSX.utils.aoa_to_sheet(exportData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "財產清單");
+            XLSX.writeFile(wb, "財產清單.xlsx");
+            updateStatus(t.statusExported, false);
+        }
+
+        function copyTableData() {
+            if (state.recognizedData.length === 0) return false;
+            const headers = ["財產編號", "取得日期", "使用年限", "財產名稱", "規格", "保管單位", "備註"].join('\t');
+            const data = state.recognizedData.map(row => [
+                row.propertyId, row.acquisitionDate, row.serviceLife,
+                row.propertyName, row.specification, row.department,
+                row.remark || ""
+            ].join('\t')).join('\n');
+            const tsvData = headers + '\n' + data;
+            const textArea = document.createElement("textarea");
+            textArea.value = tsvData;
+            document.body.appendChild(textArea);
+            textArea.select();
+            let success = false;
+            try {
+                document.execCommand('copy');
+                success = true;
+            } catch (err) {
+                console.error('複製失敗:', err);
+            }
+            document.body.removeChild(textArea);
+            return success;
+        }
+
+        function resetResults() {
+            const t = translations[currentLang];
+            state.recognizedData = [];
+            state.selectedRowIndex = -1;
+            updateTable();
+            updateStatus(t.statusCleared, false);
+        }
+
+        function setupEventListeners() {
+            dom.saveApiKeyBtn.addEventListener('click', saveCustomApiKey);
+            dom.imageUpload.addEventListener('change', handleImageUpload);
+            dom.startCameraBtn.addEventListener('click', startCamera);
+            dom.captureBtn.addEventListener('click', captureImage);
+            dom.recognizeBtn.addEventListener('click', performOCR);
+            
+            dom.copyTableBtn.addEventListener('click', () => {
+                const t = translations[currentLang];
+                if(copyTableData()) {
+                    if (state.sheetMode === 'simple') {
+                        updateStatus(t.statusCopied, false);
+                    } else {
+                        updateStatus(t.statusCopied, false);
+                    }
+                } else {
+                    updateStatus(t.statusError, true);
+                }
+            });
+            dom.deleteRowBtn.addEventListener('click', deleteSelectedRow);
+            dom.exportXlsxBtn.addEventListener('click', exportToXLSX);
+            dom.resetBtn.addEventListener('click', resetResults);
+
+            dom.modeSimpleRadio.addEventListener('change', () => setSheetMode('simple'));
+            dom.modeComplexRadio.addEventListener('change', () => setSheetMode('complex'));
+            
+            dom.copyAndOpenGSheetBtn.addEventListener('click', copyAndOpenGoogleSheet);
+
+            dom.initAuthBtn.addEventListener('click', initAuth);
+            dom.signOutBtn.addEventListener('click', handleSignoutClick);
+            dom.appendToSheetBtn.addEventListener('click', appendToGoogleSheet);
+
+            const showModal = () => { dom.guideModal.classList.remove('hidden'); };
+            const hideModal = () => { dom.guideModal.classList.add('hidden'); };
+            
+            dom.openGeminiGuideBtn.addEventListener('click', showModal);
+            dom.openGuideBtn.addEventListener('click', showModal);
+            dom.closeModalBtn.addEventListener('click', hideModal);
+            dom.closeModalX.addEventListener('click', hideModal);
+            dom.guideModalBackdrop.addEventListener('click', hideModal);
+            
+            // 主題切換
+            dom.themeBtns.forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    setTheme(e.target.dataset.theme);
+                });
+            });
+            
+            // 語言切換
+            dom.langBtns.forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    setLanguage(e.target.dataset.lang);
+                });
+            });
+        }
+        
+        window.onload = () => {
+            setupEventListeners();
+            loadCustomApiKey();
+            loadGcpCredentials();
+            
+            const savedMode = localStorage.getItem('sheetMode') || 'simple';
+            if (savedMode === 'complex') {
+                dom.modeComplexRadio.checked = true;
+                setSheetMode('complex');
+            } else {
+                dom.modeSimpleRadio.checked = true;
+                setSheetMode('simple');
+            }
+            
+            const savedTheme = localStorage.getItem('theme') || 'default';
+            setTheme(savedTheme);
+            
+            setLanguage('zh'); 
+            updateDOM();
+            updateTable();
+        };
+    </script>
+</body>
+</html>
